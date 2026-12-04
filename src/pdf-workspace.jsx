@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, ArrowRight, FileText, Maximize, RotateCw, Search, Trash2, Upload } from 'lucide-react';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { choiceInput, numberInput, textInput, useWebMcpReview, useWorkspaceWebMcp, WebMcpReview } from './webmcp.js';
+import { t, toolName, toolDescription } from './i18n.js';
 
 const pdfZooms = [50, 75, 100, 125, 150, 200, 300];
 const pdfRotations = [0, 90, 180, 270];
@@ -43,10 +44,10 @@ function usePdf(incoming, remember) {
   }
   return {
     ...state, file, password,
-    open: <><input type="file" accept=".pdf,application/pdf" hidden ref={picker} onChange={choose}/><button className="btn accent" onClick={() => picker.current.click()}><Upload size={15}/> Open PDF</button></>,
+    open: <><input type="file" accept=".pdf,application/pdf" hidden ref={picker} onChange={choose}/><button className="btn accent" onClick={() => picker.current.click()}><Upload size={15}/> {t('Open PDF')}</button></>,
     prompt: state.locked && <form className="form-actions" onSubmit={event => {
       event.preventDefault(); setPassword(secret);
-    }}><input type="password" aria-label="PDF password" placeholder="PDF password" value={secret} onChange={event => setSecret(event.target.value)} required/><button className="btn" type="submit">Unlock for this session</button></form>,
+    }}><input type="password" aria-label={t('PDF password')} placeholder={t('PDF password')} value={secret} onChange={event => setSecret(event.target.value)} required/><button className="btn" type="submit">{t('Unlock for this session')}</button></form>,
   };
 }
 function save(name, blob) {
@@ -80,19 +81,19 @@ function PageCanvas({ doc, number, factor, rotation = 0 }) {
     })();
     return () => { mounted = false; render?.cancel(); };
   }, [doc, number, factor, rotation]);
-  if (failed) return <p className="error">This page could not be rendered.</p>;
-  return <canvas className="pdf-page-canvas" ref={visible} role="img" aria-label={'PDF page ' + number}/>;
+  if (failed) return <p className="error">{t('This page could not be rendered.')}</p>;
+  return <canvas className="pdf-page-canvas" ref={visible} role="img" aria-label={t('PDF page {n}', { n: number })}/>;
 }
 function PDFShell({ tool, state, actions, children }) {
   return <section className="shell pdf-workspace">
-    <div className="tool-heading"><FileText size={33}/><div><h1>{tool.name}</h1><p className="muted">{tool.description}</p></div></div>
+    <div className="tool-heading"><FileText size={33}/><div><h1>{toolName(tool)}</h1><p className="muted">{toolDescription(tool)}</p></div></div>
     <div className="panel stack">
       <div className="pdf-controls">{state.open}{actions}</div>
-      {state.file && <p className="muted pdf-filename">{state.file.name}{state.doc ? ` · ${state.doc.numPages} pages` : ''}</p>}
-      {state.loading && <p role="status">Opening PDF…</p>}
+      {state.file && <p className="muted pdf-filename">{state.file.name}{state.doc ? ' · ' + t('{count} pages', { count: state.doc.numPages }) : ''}</p>}
+      {state.loading && <p role="status">{t('Opening PDF…')}</p>}
       {state.error && <p role="alert" className="error">{state.error}</p>}
       {state.prompt}
-      {!state.file && <div className="empty"><FileText size={24}/><strong>Choose or drop a PDF</strong></div>}
+      {!state.file && <div className="empty"><FileText size={24}/><strong>{t('Choose or drop a PDF')}</strong></div>}
       {state.doc && children}
     </div>
   </section>;
@@ -119,7 +120,7 @@ export function PdfReader({ tool, incoming, remember }) {
     const needle = text.trim().toLocaleLowerCase();
     if (!needle) { setMatches([]); setStatus(''); return; }
     const version = ++searchVersion.current;
-    setFindBusy(true); setStatus('Searching…'); setMatches([]);
+    setFindBusy(true); setStatus(t('Searching…')); setMatches([]);
     const matches = [];
     try {
       for (let i=1;i<=count;i++) {
@@ -128,7 +129,7 @@ export function PdfReader({ tool, incoming, remember }) {
         if (searchVersion.current !== version || signal?.aborted) return { status: 'cancelled' };
         if (items.map(value => value.str ?? '').join(' ').toLocaleLowerCase().includes(needle)) matches.push(i);
       }
-      setMatches(matches); setStatus(matches.length ? `Found on ${matches.length} page${matches.length === 1 ? '' : 's'}.` : 'No matches in selectable text.');
+      setMatches(matches); setStatus(matches.length ? t(matches.length === 1 ? 'Found on {count} page.' : 'Found on {count} pages.', { count: matches.length }) : t('No matches in selectable text.'));
       if (matches.length) openPage(matches[0]);
       return { status: 'ok', message: 'Search results displayed in the workspace.' };
     } catch (error) {
@@ -137,7 +138,7 @@ export function PdfReader({ tool, incoming, remember }) {
     } finally {
       if (searchVersion.current === version) {
         setFindBusy(false);
-        if (signal?.aborted) setStatus('Search cancelled.');
+        if (signal?.aborted) setStatus(t('Search cancelled.'));
       }
     }
   }
@@ -170,16 +171,16 @@ export function PdfReader({ tool, incoming, remember }) {
   }
 
   return <PDFShell state={state} tool={tool} actions={state.doc && <>
-    <button className="icon boxed" aria-label="Previous page" disabled={page === 1} onClick={() => next(-1)}><ArrowLeft size={17}/></button>
-    <label className="pdf-number">Page <input type="number" min="1" max={count} value={page} onChange={event => { if (event.target.value) openPage(Number(event.target.value)); }}/><span> / {count}</span></label>
-    <button className="icon boxed" aria-label="Next page" disabled={page === count} onClick={() => next(1)}><ArrowRight size={17}/></button>
-    <label className="pdf-number">Zoom <select value={zoom} onChange={event => setZoom(Number(event.target.value))}>{pdfZooms.map(value => <option key={value} value={value}>{value}%</option>)}</select></label>
-    <button className="icon boxed" aria-label="Rotate view" onClick={() => rotate((rotation + 90) % 360)}><RotateCw size={17}/></button>
-    {document.fullscreenEnabled && <button className="icon boxed" aria-label="Present full screen" onClick={() => stage.current.requestFullscreen().then(() => stage.current?.focus()).catch(error => setStatus(error.message))}><Maximize size={17}/></button>}
+    <button className="icon boxed" aria-label={t('Previous page')} disabled={page === 1} onClick={() => next(-1)}><ArrowLeft size={17}/></button>
+    <label className="pdf-number">{t('Page')} <input type="number" min="1" max={count} value={page} onChange={event => { if (event.target.value) openPage(Number(event.target.value)); }}/><span> / {count}</span></label>
+    <button className="icon boxed" aria-label={t('Next page')} disabled={page === count} onClick={() => next(1)}><ArrowRight size={17}/></button>
+    <label className="pdf-number">{t('Zoom')} <select value={zoom} onChange={event => setZoom(Number(event.target.value))}>{pdfZooms.map(value => <option key={value} value={value}>{value}%</option>)}</select></label>
+    <button className="icon boxed" aria-label={t('Rotate view')} onClick={() => rotate((rotation + 90) % 360)}><RotateCw size={17}/></button>
+    {document.fullscreenEnabled && <button className="icon boxed" aria-label={t('Present full screen')} onClick={() => stage.current.requestFullscreen().then(() => stage.current?.focus()).catch(error => setStatus(error.message))}><Maximize size={17}/></button>}
   </>}>
-    {review.pending && <WebMcpReview onCancel={() => review.finish({ status: 'cancelled' })}><p>Review the search term and select Search to continue.</p></WebMcpReview>}
-    <form className="pdf-controls" onSubmit={submitSearch}><input type="search" aria-label="Search PDF text" placeholder="Search PDF text" value={query} onChange={event => setSearch(event.target.value)}/><button className="btn" disabled={findBusy}><Search size={15}/> Search</button>{found.map(match => <button type="button" className="btn" key={match} onClick={() => openPage(match)}>{match}</button>)}<span role="status">{status}</span></form>
-    <div ref={stage} className="pdf-stage" aria-label="PDF preview. Use arrow keys to turn pages." tabIndex={0} onKeyDown={event => {
+    {review.pending && <WebMcpReview onCancel={() => review.finish({ status: 'cancelled' })}><p>{t('Review the search term and select Search to continue.')}</p></WebMcpReview>}
+    <form className="pdf-controls" onSubmit={submitSearch}><input type="search" aria-label={t('Search PDF text')} placeholder={t('Search PDF text')} value={query} onChange={event => setSearch(event.target.value)}/><button className="btn" disabled={findBusy}><Search size={15}/> {t('Search')}</button>{found.map(match => <button type="button" className="btn" key={match} onClick={() => openPage(match)}>{match}</button>)}<span role="status">{status}</span></form>
+    <div ref={stage} className="pdf-stage" aria-label={t('PDF preview. Use arrow keys to turn pages.')} tabIndex={0} onKeyDown={event => {
       if (['ArrowLeft','ArrowUp','ArrowRight','ArrowDown',' '].includes(event.key)) { event.preventDefault(); next(['ArrowLeft','ArrowUp'].includes(event.key) ? -1 : 1); }
     }}><PageCanvas doc={state.doc} number={page} factor={zoom / 100} rotation={rotation}/></div>
   </PDFShell>;
@@ -246,8 +247,8 @@ export function PdfOrganizer({ tool, incoming, remember }) {
     finally { setBusy(false); }
   }
   return <PDFShell state={state} tool={tool} actions={state.doc && <>
-    <button className="btn" onClick={() => setTiles(current => [...current].reverse())}>Reverse order</button>
-    <button className="btn accent" disabled={busy || !tiles.length} onClick={exportPdf}><ArrowDownToLine size={16}/> {busy ? 'Saving…' : 'Save PDF'}</button>
+    <button className="btn" onClick={() => setTiles(current => [...current].reverse())}>{t('Reverse order')}</button>
+    <button className="btn accent" disabled={busy || !tiles.length} onClick={exportPdf}><ArrowDownToLine size={16}/> {busy ? t('Saving…') : t('Save PDF')}</button>
   </>}>
     {error && <p className="error" role="alert">{error}</p>}
     <div className="pdf-page-grid">{tiles.slice(actualChunk * chunkSize, (actualChunk + 1) * chunkSize).map((tile, localIndex) => {
@@ -259,15 +260,15 @@ export function PdfOrganizer({ tool, incoming, remember }) {
         event.preventDefault(); event.stopPropagation(); move(dragged.current, position); dragged.current = null;
       }}>
         <PageCanvas doc={state.doc} number={tile.index + 1} factor={0.28} rotation={tile.rotation}/>
-        <strong>Page {tile.index + 1}</strong>
+        <strong>{t('Page {n}', { n: tile.index + 1 })}</strong>
         <div className="pdf-tile-actions">
-          <button className="icon bare" aria-label={`Move page ${tile.index + 1} earlier`} disabled={position === 0} onClick={() => move(position, position - 1)}><ArrowLeft size={15}/></button>
-          <button className="icon bare" aria-label={`Rotate page ${tile.index + 1}`} onClick={() => setTiles(current => current.map(item => item.index === tile.index ? { ...item, rotation: (item.rotation + 90) % 360 } : item))}><RotateCw size={15}/></button>
-          <button className="icon bare" aria-label={`Remove page ${tile.index + 1}`} disabled={tiles.length <= 1} onClick={() => setTiles(current => current.filter(item => item.index !== tile.index))}><Trash2 size={15}/></button>
-          <button className="icon bare" aria-label={`Move page ${tile.index + 1} later`} disabled={position === tiles.length - 1} onClick={() => move(position, position + 1)}><ArrowRight size={15}/></button>
+          <button className="icon bare" aria-label={t('Move page {n} earlier', { n: tile.index + 1 })} disabled={position === 0} onClick={() => move(position, position - 1)}><ArrowLeft size={15}/></button>
+          <button className="icon bare" aria-label={t('Rotate page {n}', { n: tile.index + 1 })} onClick={() => setTiles(current => current.map(item => item.index === tile.index ? { ...item, rotation: (item.rotation + 90) % 360 } : item))}><RotateCw size={15}/></button>
+          <button className="icon bare" aria-label={t('Remove page {n}', { n: tile.index + 1 })} disabled={tiles.length <= 1} onClick={() => setTiles(current => current.filter(item => item.index !== tile.index))}><Trash2 size={15}/></button>
+          <button className="icon bare" aria-label={t('Move page {n} later', { n: tile.index + 1 })} disabled={position === tiles.length - 1} onClick={() => move(position, position + 1)}><ArrowRight size={15}/></button>
         </div>
       </article>;
     })}</div>
-    {maxChunk > 0 && <div className="pdf-controls"><button className="btn" disabled={actualChunk === 0} onClick={() => setChunk(actualChunk - 1)}>Previous group</button><span>Group {actualChunk + 1} / {maxChunk + 1}</span><button className="btn" disabled={actualChunk === maxChunk} onClick={() => setChunk(actualChunk + 1)}>Next group</button></div>}
+    {maxChunk > 0 && <div className="pdf-controls"><button className="btn" disabled={actualChunk === 0} onClick={() => setChunk(actualChunk - 1)}>{t('Previous group')}</button><span>{t('Group {n} / {total}', { n: actualChunk + 1, total: maxChunk + 1 })}</span><button className="btn" disabled={actualChunk === maxChunk} onClick={() => setChunk(actualChunk + 1)}>{t('Next group')}</button></div>}
   </PDFShell>;
 }

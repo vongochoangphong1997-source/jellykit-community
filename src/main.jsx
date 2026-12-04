@@ -4,7 +4,7 @@ import {
   Archive, ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUp, BriefcaseBusiness, Calculator, ChevronRight,
   Clipboard, Clock3, Code2, Database, File, FileText, House, Image, Menu, Moon, Palette, Plus,
   Search, Settings, Shield, Star, Sun, Tv, Type, X, MessageCircle, PanelLeftClose, FolderOpen,
-  CodeXml, Copy, PackageOpen, Layers3,
+  CodeXml, Copy, PackageOpen, Layers3, Languages,
 } from 'lucide-react';
 import '@fontsource-variable/inter';
 import '@fontsource/ibm-plex-mono/400.css';
@@ -16,6 +16,7 @@ import { loadEngine } from './engine-registry.js';
 import { APP_NAME, APP_SLUG } from './brand.js';
 import { buildAgentPrompt } from './agent-prompt.js';
 import { engineRegistration, engineResult, textResult, useCatalogWebMcp, useWebMcpReview, useWebMcpTool, WebMcpReview } from './webmcp.js';
+import { t, toolName, toolDescription, categoryName, categoryDescription, fold, searchText, useLanguage, setLanguage, getLanguage, languages } from './i18n.js';
 
 const icons = { images: Image, pdf: FileText, data: Database, developer: Code2, text: Type, design: Palette, files: Archive, utilities: Calculator, business: BriefcaseBusiness, social: MessageCircle, security: Shield, media: Tv };
 const labels = { '/': 'Dashboard', '/recent/': 'Recent files', '/favorites/': 'Favorites', '/privacy/': 'Privacy', '/settings/': 'Settings', '/about/': 'About this project' };
@@ -80,16 +81,16 @@ function App() {
   const parts = path.split('/');
   const tool = parts[1] === 'tools' ? toolsBySlug[parts[2]] : null;
   const category = tool?.category || (categories[parts[1]] ? parts[1] : '');
-  const displayName = tool?.name || categories[category]?.[0] || labels[path] || 'Page not found';
+  const displayName = tool ? toolName(tool) : category ? categoryName(category, categories[category][0]) : t(labels[path] || 'Page not found');
   const engine = tool && loaded?.slug === tool.slug ? loaded.engine : null;
   const engineError = tool && loaded?.slug === tool.slug ? loaded.error : '';
   useEffect(() => {
     if (!tool) return;
     let active = true;
     loadEngine(tool).then(engine => {
-      if (active) setLoaded({ slug: tool.slug, engine, error: engine ? '' : 'This tool could not be found in the build.' });
+      if (active) setLoaded({ slug: tool.slug, engine, error: engine ? '' : t('This tool could not be found in the build.') });
     }).catch(() => {
-      if (active) setLoaded({ slug: tool.slug, error: 'Could not load this tool. Refresh the page to try again.' });
+      if (active) setLoaded({ slug: tool.slug, error: t('Could not load this tool. Refresh the page to try again.') });
     });
     return () => { active = false; };
   }, [tool]);
@@ -112,7 +113,7 @@ function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
   useEffect(() => {
-    document.title = path === '/' ? APP_NAME + ' · Browser-local tools' : displayName + ' · ' + APP_NAME;
+    document.title = path === '/' ? APP_NAME + ' · ' + t('Browser-local tools') : displayName + ' · ' + APP_NAME;
   }, [path, displayName]);
   useEffect(() => {
     const system = matchMedia('(prefers-color-scheme: light)');
@@ -155,8 +156,8 @@ function App() {
       }
       const value = await navigator.clipboard.readText();
       if (value) receive([pastedFile(value)], true);
-      else setMessage('Clipboard is empty.');
-    } catch { setMessage('Use the paste shortcut or drop the file here.'); }
+      else setMessage(t('Clipboard is empty.'));
+    } catch { setMessage(t('Use the paste shortcut or drop the file here.')); }
   }
   async function copyAgentPrompt() {
     const siteUrl = new URL(base + '/', location.origin).href;
@@ -165,7 +166,7 @@ function App() {
     const prompt = buildAgentPrompt({ siteUrl, pageUrl, tool, sessionId });
     try {
       await navigator.clipboard.writeText(prompt);
-      setMessage('Prompt copied. Paste it into your AI agent.');
+      setMessage(t('Prompt copied. Paste it into your AI agent.'));
     } catch {
       setPromptText(prompt);
     }
@@ -203,82 +204,83 @@ function App() {
     onDragOver={event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); }}
     onDragLeave={() => { if (dropDepth.current > 0) dropDepth.current--; if (!dropDepth.current) setDragging(false); }}
     onDrop={event => { event.preventDefault(); dropDepth.current = 0; setDragging(false); receive(event.dataTransfer.files, true); }}>
-    <a className="skip" href="#main">Skip to content</a>
+    <a className="skip" href="#main">{t('Skip to content')}</a>
     <input ref={picker} type="file" multiple hidden onChange={event => { receive(event.target.files, true); event.target.value = ''; }} />
-    <aside className={'sidebar' + (mobileMenu ? ' mobile-open' : '')} aria-label="Sidebar">
+    <aside className={'sidebar' + (mobileMenu ? ' mobile-open' : '')} aria-label={t('Sidebar')}>
       <div className="sidebar-brand">
         <Link nav={nav} to="/" className="brand" aria-label={APP_NAME}><img src={base + "/mark.svg"} alt="" /><span>{APP_NAME}</span></Link>
-        <button className="icon bare collapse" aria-label="Toggle sidebar" onClick={() => setCollapsed(!collapsed)}><PanelLeftClose size={17} /></button>
-        <button className="icon bare mobile-close" aria-label="Close menu" onClick={() => setMobileMenu(false)}><X size={20} /></button>
+        <button className="icon bare collapse" aria-label={t('Toggle sidebar')} onClick={() => setCollapsed(!collapsed)}><PanelLeftClose size={17} /></button>
+        <button className="icon bare mobile-close" aria-label={t('Close menu')} onClick={() => setMobileMenu(false)}><X size={20} /></button>
       </div>
       <div className="sidebar-body">
-        <button className="btn side-search" aria-label="Search everything" title="Search everything" onClick={() => setSearch(true)}><Search size={16}/><span>Search everything</span><Hotkey code="K"/></button>
+        <button className="btn side-search" aria-label={t('Search everything')} title={t('Search everything')} onClick={() => setSearch(true)}><Search size={16}/><span>{t('Search everything')}</span><Hotkey code="K"/></button>
         <nav className="primary-nav">
           {[['/', House, 'Home'], ['/recent/', Clock3, 'Recent'], ['/favorites/', Star, 'Favorites']].map(([to, Icon, name]) =>
-            <Link key={to} to={to} nav={nav} title={name} className={'nav-link' + (path === to ? ' current' : '')} aria-current={path === to ? 'page' : undefined}><Icon size={17}/><span>{name}</span></Link>)}
+            <Link key={to} to={to} nav={nav} title={t(name)} className={'nav-link' + (path === to ? ' current' : '')} aria-current={path === to ? 'page' : undefined}><Icon size={17}/><span>{t(name)}</span></Link>)}
         </nav>
-        <p className="eyebrow side-label">Tools</p>
+        <p className="eyebrow side-label">{t('Tools')}</p>
         <nav className="category-nav">
-          {Object.entries(categories).map(([id, [name, , color]]) =>
+          {Object.entries(categories).map(([id, [english, , color]]) => { const name = categoryName(id, english); return (
             <div key={id} style={{ '--accent': color }}>
               <Link to={'/' + id + '/'} nav={nav} title={name} className={'nav-link' + (category === id ? ' category-current' : '')}><CategoryIcon name={id} /><span>{name}</span><small>{byCategory[id].length}</small><ChevronRight size={13} className="chevron"/></Link>
               {category === id && !collapsed && <div className="nav-sub">{byCategory[id].slice(0, 2).map(item =>
-                <Link key={item.slug} nav={nav} to={toolUrl(item.slug)}>{item.name}</Link>)}
-                {tool && <Link nav={nav} to={'/' + id + '/'}>Browse all {byCategory[id].length} →</Link>}</div>}
-            </div>)}
+                <Link key={item.slug} nav={nav} to={toolUrl(item.slug)}>{toolName(item)}</Link>)}
+                {tool && <Link nav={nav} to={'/' + id + '/'}>{t('Browse all {count} →', { count: byCategory[id].length })}</Link>}</div>}
+            </div>); })}
         </nav>
       </div>
       <nav className="sidebar-footer">
         {[['/about/', CodeXml, 'Open source'], ['/privacy/', Shield, 'Privacy'], ['/settings/', Settings, 'Settings']].map(([to, Icon, name]) =>
-          <Link nav={nav} to={to} title={name} key={to} className={'nav-link' + (path === to ? ' current' : '')}><Icon size={17}/><span>{name}</span></Link>)}
+          <Link nav={nav} to={to} title={t(name)} key={to} className={'nav-link' + (path === to ? ' current' : '')}><Icon size={17}/><span>{t(name)}</span></Link>)}
       </nav>
     </aside>
     <div className="content">
       <header className="bar">
-        <button className="icon bare mobile-close" aria-label="Open menu" onClick={() => setMobileMenu(!mobileMenu)}><Menu size={21}/></button>
+        <button className="icon bare mobile-close" aria-label={t('Open menu')} onClick={() => setMobileMenu(!mobileMenu)}><Menu size={21}/></button>
         {tool ? <>
           <CategoryIcon name={category} className="header-category"/>
-          <div className="bar-title"><Link nav={nav} to={'/' + category + '/'} className="eyebrow">{categories[category][0]}</Link><strong>{tool.name}</strong></div>
-          <button className={'icon bare favorite' + (isFavorite(tool.slug) ? ' saved' : '')} aria-pressed={isFavorite(tool.slug)} aria-label={isFavorite(tool.slug) ? 'Remove favorite' : 'Add favorite'} onClick={() => toggle(tool.slug)}><Star size={18}/></button>
+          <div className="bar-title"><Link nav={nav} to={'/' + category + '/'} className="eyebrow">{categoryName(category, categories[category][0])}</Link><strong>{toolName(tool)}</strong></div>
+          <button className={'icon bare favorite' + (isFavorite(tool.slug) ? ' saved' : '')} aria-pressed={isFavorite(tool.slug)} aria-label={isFavorite(tool.slug) ? t('Remove favorite') : t('Add favorite')} onClick={() => toggle(tool.slug)}><Star size={18}/></button>
         </> : <>
           <span className="eyebrow">{displayName}</span>
           {path === '/' && <div className="top-shortcuts">
-            <button onClick={() => setSearch(true)}><Hotkey code="K"/> search</button>
-            <button onClick={() => picker.current?.click()}><Hotkey code="O"/> open a file</button>
-            <button onClick={paste}><Hotkey code="V"/> paste</button>
+            <button onClick={() => setSearch(true)}><Hotkey code="K"/> {t('search')}</button>
+            <button onClick={() => picker.current?.click()}><Hotkey code="O"/> {t('open a file')}</button>
+            <button onClick={paste}><Hotkey code="V"/> {t('paste')}</button>
           </div>}
         </>}
         <div className="bar-actions">
-          {tool && <button className="btn ai-header-action" aria-label="Copy AI prompt" title="Copy AI prompt" onClick={copyAgentPrompt}>
-            <Copy size={15}/><span>Copy AI prompt</span>
+          {tool && <button className="btn ai-header-action" aria-label={t('Copy AI prompt')} title={t('Copy AI prompt')} onClick={copyAgentPrompt}>
+            <Copy size={15}/><span>{t('Copy AI prompt')}</span>
           </button>}
-          <span className="local badge"><i /> Local</span>
-          <button className="icon boxed" aria-label="Toggle light or dark theme" onClick={() => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark')}>{document.documentElement.dataset.theme === 'light' ? <Moon size={16}/> : <Sun size={16}/>}</button>
-          <Link nav={nav} to="/settings/" className="icon boxed settings-icon" aria-label="Settings"><Settings size={16}/></Link>
+          <span className="local badge"><i /> {t('Local')}</span>
+          <LanguageToggle/>
+          <button className="icon boxed" aria-label={t('Toggle light or dark theme')} onClick={() => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark')}>{document.documentElement.dataset.theme === 'light' ? <Moon size={16}/> : <Sun size={16}/>}</button>
+          <Link nav={nav} to="/settings/" className="icon boxed settings-icon" aria-label={t('Settings')}><Settings size={16}/></Link>
         </div>
       </header>
       <main id="main" ref={scroll} tabIndex={-1}>
         {path === '/' ? <Dashboard {...cardProps} enabled={enabled} history={history} favorites={favorites} picker={picker} paste={paste} copyAgentPrompt={copyAgentPrompt}/>
           : tool ? <ToolPage key={tool.slug} tool={tool} engine={engine} error={engineError} incoming={input} remember={remember} notify={setMessage} {...cardProps}/>
           : category ? <CategoryPage key={category} name={category} {...cardProps}/>
-          : path === '/favorites/' ? <div className="shell"><h1>Favorites</h1>{favorites.length ? <div className="tool-grid">{favorites.map(slug => toolsBySlug[slug] && <ToolCard key={slug} item={toolsBySlug[slug]} {...cardProps}/>)}</div> : <Empty icon={Star} title="Pin your favorite tools" copy="Use a tool’s star button to save it here."/>}</div>
-          : path === '/recent/' ? <div className="shell"><div className="section-title"><h1>Recent files</h1>{history.length > 0 && <button className="btn" onClick={() => setHistory([])}>Clear history</button>}</div><Recents history={history} /></div>
-          : path === '/settings/' ? <div className="shell narrow"><h1>Settings</h1><section className="panel stack"><label className="field"><span>Appearance</span><select value={theme} onChange={event => setTheme(event.target.value)}><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></label><div><h2>Browser data</h2><p>Clear locally saved favorites and recent filenames.</p><button className="btn" onClick={() => { setFavorites([]); setHistory([]); setMessage('Local data cleared.'); }}>Clear local data</button></div></section></div>
-          : path === '/privacy/' ? <div className="shell narrow prose"><h1>Privacy</h1><p>Tools process the files and text you provide inside your browser. The static host delivers the website and its code. File tools never upload your inputs or outputs. The HTTP Client contacts the destination you enter only when you enable and send a request.</p><p>When you use a browser agent, WebMCP shares tool responses with that agent. File contents, credentials and generated secrets stay in the workspace.</p><p>Favorites, display settings and recent file metadata are saved in this browser. You can clear them from <Link nav={nav} to="/settings/">Settings</Link>. Recent files record names and sizes. Reopening a file requires choosing it again.</p></div>
-          : path === '/about/' ? <div className="shell narrow prose"><h1>{APP_NAME}</h1><p>An independent, MIT-licensed toolbox with {enabled} browser-local tools.</p><p><a href="https://github.com/07rjain/jellykit-community" rel="noreferrer">Source and issue tracker</a></p></div>
-          : <div className="shell"><h1>Page not found</h1><Link className="btn" nav={nav} to="/"><ArrowLeft size={16}/> Return home</Link></div>}
+          : path === '/favorites/' ? <div className="shell"><h1>{t('Favorites')}</h1>{favorites.length ? <div className="tool-grid">{favorites.map(slug => toolsBySlug[slug] && <ToolCard key={slug} item={toolsBySlug[slug]} {...cardProps}/>)}</div> : <Empty icon={Star} title={t('Pin your favorite tools')} copy={t('Use a tool’s star button to save it here.')}/>}</div>
+          : path === '/recent/' ? <div className="shell"><div className="section-title"><h1>{t('Recent files')}</h1>{history.length > 0 && <button className="btn" onClick={() => setHistory([])}>{t('Clear history')}</button>}</div><Recents history={history} /></div>
+          : path === '/settings/' ? <div className="shell narrow"><h1>{t('Settings')}</h1><section className="panel stack"><label className="field"><span>{t('Language')}</span><select value={getLanguage()} onChange={event => setLanguage(event.target.value)}>{Object.entries(languages).map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></label><label className="field"><span>{t('Appearance')}</span><select value={theme} onChange={event => setTheme(event.target.value)}><option value="dark">{t('Dark')}</option><option value="light">{t('Light')}</option><option value="system">{t('System')}</option></select></label><div><h2>{t('Browser data')}</h2><p>{t('Clear locally saved favorites and recent filenames.')}</p><button className="btn" onClick={() => { setFavorites([]); setHistory([]); setMessage(t('Local data cleared.')); }}>{t('Clear local data')}</button></div></section></div>
+          : path === '/privacy/' ? <div className="shell narrow prose"><h1>{t('Privacy')}</h1><p>{t('Tools process the files and text you provide inside your browser. The static host delivers the website and its code. File tools never upload your inputs or outputs. The HTTP Client contacts the destination you enter only when you enable and send a request.')}</p><p>{t('When you use a browser agent, WebMCP shares tool responses with that agent. File contents, credentials and generated secrets stay in the workspace.')}</p><p>{t('Favorites, display settings and recent file metadata are saved in this browser. You can clear them from')} <Link nav={nav} to="/settings/">{t('Settings')}</Link>. {t('Recent files record names and sizes. Reopening a file requires choosing it again.')}</p></div>
+          : path === '/about/' ? <div className="shell narrow prose"><h1>{APP_NAME}</h1><p>{t('An independent, MIT-licensed toolbox with {count} browser-local tools.', { count: enabled })}</p><p><a href="https://github.com/07rjain/jellykit-community" rel="noreferrer">{t('Source and issue tracker')}</a></p></div>
+          : <div className="shell"><h1>{t('Page not found')}</h1><Link className="btn" nav={nav} to="/"><ArrowLeft size={16}/> {t('Return home')}</Link></div>}
       </main>
     </div>
-    {dragging && <div className="drag-shade"><PackageOpen size={52}/> Drop files to open</div>}
+    {dragging && <div className="drag-shade"><PackageOpen size={52}/> {t('Drop files to open')}</div>}
     {search && <SearchDialog close={() => setSearch(false)} nav={nav}/>}
-    {promptText && <Dialog close={() => setPromptText('')} title="Copy AI prompt">
-      <p className="muted">Copy this text and paste it into your AI agent.</p>
-      <textarea className="agent-prompt-text" aria-label="AI prompt" data-autofocus readOnly rows={8} value={promptText} onFocus={event => event.currentTarget.select()}/>
+    {promptText && <Dialog close={() => setPromptText('')} title={t('Copy AI prompt')}>
+      <p className="muted">{t('Copy this text and paste it into your AI agent.')}</p>
+      <textarea className="agent-prompt-text" aria-label={t('AI prompt')} data-autofocus readOnly rows={8} value={promptText} onFocus={event => event.currentTarget.select()}/>
     </Dialog>}
-    {pending.length > 0 && <Dialog close={() => setPending([])} title={pending.length === 1 ? pending[0].name : pending.length + ' files'}>
-      <p className="muted">Choose what to do with {pending.length === 1 ? `this ${bytes(pending[0].size)} file` : 'these files'}.</p>
+    {pending.length > 0 && <Dialog close={() => setPending([])} title={pending.length === 1 ? pending[0].name : t('{count} files', { count: pending.length })}>
+      <p className="muted">{pending.length === 1 ? t('Choose what to do with this {size} file.', { size: bytes(pending[0].size) }) : t('Choose what to do with these files.')}</p>
       <div className="option-list">{suggestions(pending[0]).filter(slug => toolsBySlug[slug]).concat('file-inspector').filter((slug, index, list) => list.indexOf(slug) === index && toolsBySlug[slug]).map(slug => (
-        <button key={slug} onClick={() => nav(toolUrl(slug), pending)}><CategoryIcon name={toolsBySlug[slug].category}/><span>{toolsBySlug[slug].name}<small>{toolsBySlug[slug].description}</small></span><ArrowRight size={16}/></button>
+        <button key={slug} onClick={() => nav(toolUrl(slug), pending)}><CategoryIcon name={toolsBySlug[slug].category}/><span>{toolName(toolsBySlug[slug])}<small>{toolDescription(toolsBySlug[slug])}</small></span><ArrowRight size={16}/></button>
       ))}</div>
     </Dialog>}
     {message && <div className="toast" role="status">{message}</div>}
@@ -290,52 +292,64 @@ function Dashboard({ nav, enabled, history, favorites, picker, paste, copyAgentP
   return <div className="shell dashboard">
     <div className="hero-grid">
       <section>
-        <p className="eyebrow hero-label"><i/> {APP_NAME} · Runs in your browser</p>
-        <h1>Everything<br/>you need.<small>Right in your <mark>browser.</mark></small></h1>
-        <p className="intro">Images. PDFs. Data. Code. Files. <strong>All processed directly inside your browser,</strong> so your files stay on this device.</p>
+        <p className="eyebrow hero-label"><i/> {APP_NAME} · {t('Runs in your browser')}</p>
+        {getLanguage() === 'vi'
+          ? <h1>Mọi thứ<br/>bạn cần.<small>Ngay trong <mark>trình duyệt.</mark></small></h1>
+          : <h1>Everything<br/>you need.<small>Right in your <mark>browser.</mark></small></h1>}
+        <p className="intro">{t('Images. PDFs. Data. Code. Files.')} <strong>{t('All processed directly inside your browser,')}</strong> {t('so your files stay on this device.')}</p>
         <div className="hero-ai-action">
-          <button className="btn" onClick={copyAgentPrompt}><Copy size={15}/> Copy AI prompt</button>
-          <span>Paste into Codex, Claude Code, OpenCode, or Antigravity.</span>
+          <button className="btn" onClick={copyAgentPrompt}><Copy size={15}/> {t('Copy AI prompt')}</button>
+          <span>{t('Paste into Codex, Claude Code, OpenCode, or Antigravity.')}</span>
         </div>
-        <section className="drop-card" aria-label="Universal drop">
-          <div className="drop-top"><div className="drop-plus"><Plus size={36} strokeWidth={3}/></div><span className="badge">Universal drop</span></div>
-          <h2>Drop anything</h2><p>Choose a file and pick a tool.</p>
-          <div className="drop-actions"><button className="btn primary" onClick={() => picker.current?.click()}>Choose file</button><button className="btn pale" onClick={paste}><Clipboard size={16}/> Paste <Hotkey code="V"/></button></div>
-          <p className="eyebrow drop-caption"><i/> Processing stays on this device</p>
+        <section className="drop-card" aria-label={t('Universal drop')}>
+          <div className="drop-top"><div className="drop-plus"><Plus size={36} strokeWidth={3}/></div><span className="badge">{t('Universal drop')}</span></div>
+          <h2>{t('Drop anything')}</h2><p>{t('Choose a file and pick a tool.')}</p>
+          <div className="drop-actions"><button className="btn primary" onClick={() => picker.current?.click()}>{t('Choose file')}</button><button className="btn pale" onClick={paste}><Clipboard size={16}/> {t('Paste')} <Hotkey code="V"/></button></div>
+          <p className="eyebrow drop-caption"><i/> {t('Processing stays on this device')}</p>
         </section>
         <div className="stats">
-          <div><small>Available tools</small><strong>{enabled}</strong></div>
-          <div><small>Categories</small><strong>{Object.keys(categories).length}</strong></div>
-          <div><small>Uploads</small><strong>0</strong></div>
+          <div><small>{t('Available tools')}</small><strong>{enabled}</strong></div>
+          <div><small>{t('Categories')}</small><strong>{Object.keys(categories).length}</strong></div>
+          <div><small>{t('Uploads')}</small><strong>0</strong></div>
         </div>
       </section>
       <section className="featured">
-        <div className="status-card"><span className="stamp"><Code2 size={20}/></span><strong>Open-source toolbox</strong><Link to="/about/" nav={nav}>About <ArrowRight size={14}/></Link></div>
-        <p className="eyebrow">Featured tools</p>
+        <div className="status-card"><span className="stamp"><Code2 size={20}/></span><strong>{t('Open-source toolbox')}</strong><Link to="/about/" nav={nav}>{t('About')} <ArrowRight size={14}/></Link></div>
+        <p className="eyebrow">{t('Featured tools')}</p>
         <div className="featured-grid">{preferred.map(slug => toolsBySlug[slug] && <ToolCard key={slug} item={toolsBySlug[slug]} compact {...props}/>)}</div>
       </section>
     </div>
     <section className="home-section">
-      <h2>Quick actions</h2><div className="quick-grid">{quickActions.map(slug => <Link key={slug} nav={nav} to={toolUrl(slug)} className="btn"><CategoryIcon name={toolsBySlug[slug]?.category}/>{toolsBySlug[slug]?.name}</Link>)}</div>
+      <h2>{t('Quick actions')}</h2><div className="quick-grid">{quickActions.map(slug => <Link key={slug} nav={nav} to={toolUrl(slug)} className="btn"><CategoryIcon name={toolsBySlug[slug]?.category}/>{toolName(toolsBySlug[slug])}</Link>)}</div>
     </section>
     <div className="split-section">
-      <section className="home-section"><div className="section-title"><h2>Recent files</h2><Link nav={nav} to="/recent/" className="eyebrow">All →</Link></div><Recents history={history.slice(0, 3)}/></section>
-      <section className="home-section"><h2>Your tools</h2>{favorites.length ? <div className="quick-grid">{favorites.slice(0, 6).map(slug => <Link className="btn" nav={nav} to={toolUrl(slug)} key={slug}>{toolsBySlug[slug]?.name}</Link>)}</div> : <Empty icon={Star} title="Pin your favorites" copy="Tap the star on any tool to keep it here."/>}</section>
+      <section className="home-section"><div className="section-title"><h2>{t('Recent files')}</h2><Link nav={nav} to="/recent/" className="eyebrow">{t('All →')}</Link></div><Recents history={history.slice(0, 3)}/></section>
+      <section className="home-section"><h2>{t('Your tools')}</h2>{favorites.length ? <div className="quick-grid">{favorites.slice(0, 6).map(slug => <Link className="btn" nav={nav} to={toolUrl(slug)} key={slug}>{toolName(toolsBySlug[slug])}</Link>)}</div> : <Empty icon={Star} title={t('Pin your favorites')} copy={t('Tap the star on any tool to keep it here.')}/>}</section>
     </div>
     <section className="home-section">
-      <h2>Browse categories</h2>
-      <div className="category-grid">{Object.entries(categories).map(([id, [name,,color]]) => <Link key={id} to={'/' + id + '/'} nav={nav} className="category-tile" style={{ '--accent':color }}><CategoryIcon name={id}/><strong>{name}</strong><ArrowRight size={16}/></Link>)}</div>
+      <h2>{t('Browse categories')}</h2>
+      <div className="category-grid">{Object.entries(categories).map(([id, [name,,color]]) => <Link key={id} to={'/' + id + '/'} nav={nav} className="category-tile" style={{ '--accent':color }}><CategoryIcon name={id}/><strong>{categoryName(id, name)}</strong><ArrowRight size={16}/></Link>)}</div>
     </section>
-    {Object.entries(categories).map(([id, [name, desc, color]]) => <section key={id} className="home-section category-section" style={{'--accent':color}}>
-      <div className="section-title"><div><h2>{name} tools</h2><p className="muted">{desc}</p></div><Link to={'/' + id + '/'} nav={nav} className="btn">Browse {name} <ArrowRight size={15}/></Link></div>
+    {Object.entries(categories).map(([id, [english, desc, color]]) => { const name = categoryName(id, english); return <section key={id} className="home-section category-section" style={{'--accent':color}}>
+      <div className="section-title"><div><h2>{t('{name} tools', { name })}</h2><p className="muted">{categoryDescription(id, desc)}</p></div><Link to={'/' + id + '/'} nav={nav} className="btn">{t('Browse {name}', { name })} <ArrowRight size={15}/></Link></div>
       <div className="tool-grid">{byCategory[id].slice(0, 6).map(item => <ToolCard key={item.slug} item={item} {...props}/>)}</div>
-    </section>)}
-    <footer><Link nav={nav} to="/privacy/">Privacy</Link><Link nav={nav} to="/about/">About {APP_NAME}</Link><span>Works locally in your browser.</span></footer>
+    </section>; })}
+    <footer><Link nav={nav} to="/privacy/">{t('Privacy')}</Link><Link nav={nav} to="/about/">{t('About {name}', { name: APP_NAME })}</Link><span>{t('Works locally in your browser.')}</span></footer>
   </div>;
 }
 
+function LanguageToggle() {
+  const language = useLanguage();
+  const next = language === 'vi' ? 'en' : 'vi';
+  return <button className="btn lang-toggle" onClick={() => setLanguage(next)}
+    aria-label={language === 'vi' ? 'Switch to English' : 'Chuyển sang Tiếng Việt'}
+    title={language === 'vi' ? 'Switch to English' : 'Chuyển sang Tiếng Việt'}>
+    <Languages size={15}/><span className={language === 'vi' ? 'on' : ''}>VI</span><span className={language === 'en' ? 'on' : ''}>EN</span>
+  </button>;
+}
+
 function Recents({ history }) {
-  if (!history.length) return <Empty icon={Clock3} title="Nothing here yet" copy="Filenames appear here when you open local files." />;
+  if (!history.length) return <Empty icon={Clock3} title={t('Nothing here yet')} copy={t('Filenames appear here when you open local files.')} />;
   return <ul className="recents">{history.map(item => <li key={item.name + item.size}><File size={18}/><span>{item.name}</span><small>{bytes(item.size)}</small></li>)}</ul>;
 }
 function Empty({ icon: Icon, title, copy }) {
@@ -344,26 +358,28 @@ function Empty({ icon: Icon, title, copy }) {
 function ToolCard({ item, nav, isFavorite, toggle, compact }) {
   return <article className={'tool-card' + (compact ? ' compact' : '')}>
     <Link nav={nav} to={toolUrl(item.slug)} className="tool-link">
-      <CategoryIcon name={item.category}/><div><h3>{item.name}</h3><p>{item.description}</p></div><ArrowRight size={16} className="card-arrow"/>
+      <CategoryIcon name={item.category}/><div><h3>{toolName(item)}</h3><p>{toolDescription(item)}</p></div><ArrowRight size={16} className="card-arrow"/>
     </Link>
-    {!compact && <button className={'favorite icon bare' + (isFavorite(item.slug) ? ' saved' : '')} aria-label={(isFavorite(item.slug) ? 'Remove favorite ' : 'Add favorite ') + item.name} aria-pressed={isFavorite(item.slug)} onClick={() => toggle(item.slug)}><Star size={16}/></button>}
+    {!compact && <button className={'favorite icon bare' + (isFavorite(item.slug) ? ' saved' : '')} aria-label={(isFavorite(item.slug) ? t('Remove favorite') : t('Add favorite')) + ' ' + toolName(item)} aria-pressed={isFavorite(item.slug)} onClick={() => toggle(item.slug)}><Star size={16}/></button>}
   </article>;
 }
 function CategoryPage({ name, ...props }) {
   const [query, setQuery] = useState('');
-  const [label, desc, color] = categories[name];
+  const [english, desc, color] = categories[name];
+  const label = categoryName(name, english);
   const items = byCategory[name].filter(item => matches(item, query));
   return <div className="shell category-page" style={{ '--accent': color }}>
-    <div className="category-hero"><CategoryIcon name={name}/><h1>{label} tools</h1><p>{desc}</p></div>
-    <div className="filters"><label className="search-field"><Search size={18}/><input aria-label={`Search ${label} tools`} placeholder={`Search ${label} tools`} type="search" value={query} onChange={e => setQuery(e.target.value)}/></label>
-      <span className="eyebrow">{items.length} tools</span></div>
+    <div className="category-hero"><CategoryIcon name={name}/><h1>{t('{name} tools', { name: label })}</h1><p>{categoryDescription(name, desc)}</p></div>
+    <div className="filters"><label className="search-field"><Search size={18}/><input aria-label={t('Search {name} tools', { name: label })} placeholder={t('Search {name} tools', { name: label })} type="search" value={query} onChange={e => setQuery(e.target.value)}/></label>
+      <span className="eyebrow">{t('{count} tools', { count: items.length })}</span></div>
     <div className="tool-grid">{items.map(item => <ToolCard key={item.slug} item={item} {...props}/>)}</div>
-    {!items.length && <Empty icon={Search} title="No matching tools" copy="Try a different search term."/>}
+    {!items.length && <Empty icon={Search} title={t('No matching tools')} copy={t('Try a different search term.')}/>}
   </div>;
 }
+// Matches English and Vietnamese names, with or without Vietnamese accents.
 function matches(item, query) {
-  const hay = (item.name + ' ' + item.description + ' ' + item.slug + ' ' + (categories[item.category]?.[0] || '')).toLowerCase();
-  return query.toLowerCase().trim().split(/\s+/).every(word => hay.includes(word));
+  const hay = searchText(item, categories[item.category]?.[0] || '');
+  return fold(query).trim().split(/\s+/).every(word => hay.includes(word));
 }
 
 function Dialog({ title, children, close }) {
@@ -384,7 +400,7 @@ function Dialog({ title, children, close }) {
       if (event.shiftKey && index === 0) { event.preventDefault(); focus.at(-1)?.focus(); }
       if (!event.shiftKey && index === focus.length - 1) { event.preventDefault(); focus[0]?.focus(); }
     }}>
-      <div className="section-title"><h2>{title}</h2><button className="icon boxed" aria-label="Close dialog" onClick={close}><X size={19}/></button></div>
+      <div className="section-title"><h2>{title}</h2><button className="icon boxed" aria-label={t('Close dialog')} onClick={close}><X size={19}/></button></div>
       {children}
     </section>
   </div>;
@@ -393,19 +409,19 @@ function SearchDialog({ close, nav }) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const options = (query.trim() ? allTools.filter(item => matches(item, query)).sort((a,b) => {
-    const score = item => (item.name.toLowerCase().startsWith(query.toLowerCase()) ? 2 : 0);
+    const score = item => (fold(toolName(item)).startsWith(fold(query)) || item.name.toLowerCase().startsWith(query.toLowerCase()) ? 2 : 0);
     return score(b) - score(a);
   }).slice(0, 30) : quickActions.map(slug => toolsBySlug[slug])).filter(Boolean);
-  return <Dialog title="Search everything" close={close}>
-    <label className="search-field"><Search size={20}/><input data-autofocus type="search" placeholder="Search by tool, file type or task" aria-label="Search all tools" value={query} onChange={event => { setQuery(event.target.value); setActive(0); }}
+  return <Dialog title={t('Search everything')} close={close}>
+    <label className="search-field"><Search size={20}/><input data-autofocus type="search" placeholder={t('Search by tool, file type or task')} aria-label={t('Search all tools')} value={query} onChange={event => { setQuery(event.target.value); setActive(0); }}
       onKeyDown={event => {
         if (event.key === 'Enter' && options[active]) { event.preventDefault(); nav(toolUrl(options[active].slug)); }
         if (['ArrowDown','ArrowUp'].includes(event.key)) { event.preventDefault(); const next = Math.max(0, Math.min(options.length - 1, active + (event.key === 'ArrowDown' ? 1 : -1))); setActive(next); document.getElementById('search-result-' + next)?.scrollIntoView({ block: 'nearest' }); }
       }}/></label>
     <div className="option-list">{options.map((item, index) => <Link id={'search-result-' + index} className={index === active ? 'highlighted' : ''} key={item.slug} nav={nav} to={toolUrl(item.slug)}>
-      <CategoryIcon name={item.category}/><span>{item.name}<small>{item.description}</small></span><ArrowRight size={15}/>
+      <CategoryIcon name={item.category}/><span>{toolName(item)}<small>{toolDescription(item)}</small></span><ArrowRight size={15}/>
     </Link>)}</div>
-    {!options.length && <p className="muted">No matching tools.</p>}
+    {!options.length && <p className="muted">{t('No matching tools.')}</p>}
   </Dialog>;
 }
 
@@ -416,12 +432,12 @@ function ToolPage({ tool, engine, error, incoming, remember, notify, ...cards })
   return <div className={Component ? 'custom-workspace' : 'shell tool-workspace'} style={{ '--accent': categories[tool.category]?.[2] }}>
     {Component ? <Component tool={tool} incoming={incoming} remember={remember} notify={notify}/> :
       <>
-        <div className="tool-heading"><CategoryIcon name={tool.category}/><div><h1>{tool.name}</h1><p className="muted">{tool.description}</p></div></div>
+        <div className="tool-heading"><CategoryIcon name={tool.category}/><div><h1>{toolName(tool)}</h1><p className="muted">{toolDescription(tool)}</p></div></div>
         {engine ? <EngineForm tool={tool} engine={engine} incoming={incoming} remember={remember} notify={notify}/> :
-          error ? <p className="error" role="alert">{error}</p> : <div className="panel" role="status">Loading tool…</div>}
+          error ? <p className="error" role="alert">{error}</p> : <div className="panel" role="status">{t('Loading tool…')}</div>}
       </>}
     {related.length > 0 && <section className="related shell">
-      <button className="btn" aria-expanded={showRelated} onClick={() => setShowRelated(!showRelated)}><Layers3 size={15}/> Related tools</button>
+      <button className="btn" aria-expanded={showRelated} onClick={() => setShowRelated(!showRelated)}><Layers3 size={15}/> {t('Related tools')}</button>
       {showRelated && <div className="tool-grid">{related.map(item => <ToolCard key={item.slug} item={item} {...cards}/>)}</div>}
     </section>}
   </div>;
@@ -498,18 +514,18 @@ function EngineForm({ tool, engine, incoming, remember, notify }) {
 
   return <div className="workspace-grid">
     <form className="panel stack" onSubmit={run}>
-      <div className="section-title"><h2>Input</h2><button type="button" className="quiet" onClick={() => { review.finish({ status: 'cancelled' }); setValues(defaults(engine.fields)); setResult(null); setError(''); }}>Reset</button></div>
-      {review.pending && <WebMcpReview onCancel={() => review.finish({ status: 'cancelled' })}><p>Review the inputs, select any required files, then use the run button below.</p></WebMcpReview>}
+      <div className="section-title"><h2>{t('Input')}</h2><button type="button" className="quiet" onClick={() => { review.finish({ status: 'cancelled' }); setValues(defaults(engine.fields)); setResult(null); setError(''); }}>{t('Reset')}</button></div>
+      {review.pending && <WebMcpReview onCancel={() => review.finish({ status: 'cancelled' })}><p>{t('Review the inputs, select any required files, then use the run button below.')}</p></WebMcpReview>}
       {engine.fields.map(field => <Field key={field.name} field={field} value={values[field.name]}
         change={value => { setValues(current => ({ ...current, [field.name]: value })); if (field.type === 'file' && value.length) remember(value); }}/>
       )}
-      <div className="form-actions"><button type="submit" className="btn accent" disabled={busy}>{busy ? 'Working…' : action} <ArrowRight size={16}/></button></div>
+      <div className="form-actions"><button type="submit" className="btn accent" disabled={busy}>{busy ? t('Working…') : t(action)} <ArrowRight size={16}/></button></div>
     </form>
     <section className="panel stack result-panel" aria-live="polite">
-      <div className="section-title"><h2>Result</h2><span className="eyebrow"><i/> Browser-local</span></div>
+      <div className="section-title"><h2>{t('Result')}</h2><span className="eyebrow"><i/> {t('Browser-local')}</span></div>
       {error && <p className="error" role="alert">{error}</p>}
-      {busy && <p className="muted">Processing on this device…</p>}
-      {!busy && result === null && !error && <Empty icon={PackageOpen} title="Results appear here" copy="Enter your input and run the tool."/>}
+      {busy && <p className="muted">{t('Processing on this device…')}</p>}
+      {!busy && result === null && !error && <Empty icon={PackageOpen} title={t('Results appear here')} copy={t('Enter your input and run the tool.')}/>}
       {result !== null && (Array.isArray(result) ? result.map((file, index) => <ResultFile key={file.name + index} file={file} notify={notify}/>) :
         <ResultText value={typeof result === 'string' ? result : JSON.stringify(result, null, 2)} notify={notify}/>)}
     </section>
@@ -524,20 +540,21 @@ function Field({ field, value, change }) {
   }
   const props = { name: field.name, id: 'field-' + field.name, required: field.required };
   if (field.type === 'file') return <div className="field">
-    <label className="file-picker" htmlFor={props.id}><FolderOpen size={22}/><span>{field.label}</span><small>{field.multiple ? 'Select one or more files' : 'Select a local file'}</small>
+    <label className="file-picker" htmlFor={props.id}><FolderOpen size={22}/><span>{t(field.label)}</span><small>{field.multiple ? t('Select one or more files') : t('Select a local file')}</small>
       <input {...props} required={false} type="file" accept={field.accept} multiple={field.multiple} webkitdirectory={field.directory ? '' : undefined} onChange={event => { change(Array.from(event.target.files)); event.target.value = ''; }}/>
     </label>
     {value?.length > 0 && <ul className="file-list">{value.map((file, index) => <li key={file.name + index}><File size={15}/><span>{file.name}</span><small>{bytes(file.size)}</small>
       {value.length > 1 && <div className="file-order">
-        <button type="button" className="icon bare" disabled={index === 0} title="Move up" aria-label={'Move ' + file.name + ' up'} onClick={() => reorder(index, index - 1)}><ArrowUp size={14}/></button>
-        <button type="button" className="icon bare" disabled={index === value.length - 1} title="Move down" aria-label={'Move ' + file.name + ' down'} onClick={() => reorder(index, index + 1)}><ArrowDown size={14}/></button>
-      </div>}<button type="button" className="icon bare" aria-label={'Remove ' + file.name} onClick={() => change(value.filter((_, position) => position !== index))}><X size={15}/></button></li>)}</ul>}
+        <button type="button" className="icon bare" disabled={index === 0} title={t('Move up')} aria-label={t('Move {name} up', { name: file.name })} onClick={() => reorder(index, index - 1)}><ArrowUp size={14}/></button>
+        <button type="button" className="icon bare" disabled={index === value.length - 1} title={t('Move down')} aria-label={t('Move {name} down', { name: file.name })} onClick={() => reorder(index, index + 1)}><ArrowDown size={14}/></button>
+      </div>}<button type="button" className="icon bare" aria-label={t('Remove {name}', { name: file.name })} onClick={() => change(value.filter((_, position) => position !== index))}><X size={15}/></button></li>)}</ul>}
   </div>;
-  if (field.type === 'checkbox') return <label className="check"><input {...props} type="checkbox" checked={Boolean(value)} onChange={event => change(event.target.checked)}/>{field.label}</label>;
-  return <label className="field" htmlFor={props.id}><span>{field.label}</span>
-    {field.type === 'textarea' ? <textarea {...props} value={value} rows={field.rows || 7} spellCheck={false} placeholder={field.placeholder} onChange={event => change(event.target.value)}/>
-      : field.type === 'select' ? <select {...props} value={value} onChange={event => change(event.target.value)}>{field.options.map(option => typeof option === 'string' || typeof option === 'number' ? <option key={option}>{option}</option> : <option key={option.value} value={option.value}>{option.label}</option>)}</select>
-      : <input {...props} type={field.type} value={value} min={field.min} max={field.max} step={field.type === 'number' ? field.step || 'any' : undefined} placeholder={field.placeholder} onChange={event => change(field.type === 'number' && event.target.value !== '' ? Number(event.target.value) : event.target.value)}/>}
+  if (field.type === 'checkbox') return <label className="check"><input {...props} type="checkbox" checked={Boolean(value)} onChange={event => change(event.target.checked)}/>{t(field.label)}</label>;
+  // A plain string option keeps its English text as the value and shows a translation.
+  return <label className="field" htmlFor={props.id}><span>{t(field.label)}</span>
+    {field.type === 'textarea' ? <textarea {...props} value={value} rows={field.rows || 7} spellCheck={false} placeholder={t(field.placeholder)} onChange={event => change(event.target.value)}/>
+      : field.type === 'select' ? <select {...props} value={value} onChange={event => change(event.target.value)}>{field.options.map(option => typeof option === 'string' || typeof option === 'number' ? <option key={option} value={option}>{t(String(option))}</option> : <option key={option.value} value={option.value}>{t(option.label)}</option>)}</select>
+      : <input {...props} type={field.type} value={value} min={field.min} max={field.max} step={field.type === 'number' ? field.step || 'any' : undefined} placeholder={t(field.placeholder)} onChange={event => change(field.type === 'number' && event.target.value !== '' ? Number(event.target.value) : event.target.value)}/>}
   </label>;
 }
 
@@ -549,8 +566,8 @@ export function saveDownload(name, blob) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 export async function copyText(value, notify) {
-  try { await navigator.clipboard.writeText(value); notify?.('Copied to clipboard.'); }
-  catch { notify?.('Clipboard access is unavailable. Select the result to copy it.'); }
+  try { await navigator.clipboard.writeText(value); notify?.(t('Copied to clipboard.')); }
+  catch { notify?.(t('Clipboard access is unavailable. Select the result to copy it.')); }
 }
 function ResultFile({ file, notify }) {
   const [url, setUrl] = useState('');
@@ -573,12 +590,18 @@ function ResultFile({ file, notify }) {
     {url && type.startsWith('video/') && <video src={url} controls/>}
     {url && type === 'application/pdf' && <object data={url} type={type} className="pdf-preview" aria-label={file.name}/>}
     {file.text != null && <ResultText value={String(file.text)} notify={notify}/>}
-    {file.blob && <button type="button" className="btn" onClick={() => saveDownload(file.name || 'result', file.blob)}><ArrowDownToLine size={17}/> {file.name || 'Download'} <small>{bytes(file.blob.size)}</small></button>}
+    {file.blob && <button type="button" className="btn" onClick={() => saveDownload(file.name || 'result', file.blob)}><ArrowDownToLine size={17}/> {file.name || t('Download')} <small>{bytes(file.blob.size)}</small></button>}
   </div>;
 }
 function ResultText({ value, notify }) {
-  return <div className="text-result"><pre>{value === '' ? '(empty result)' : value}</pre>
-    <button className="btn" type="button" onClick={() => copyText(value, notify)}><Copy size={14}/> Copy</button></div>;
+  return <div className="text-result"><pre>{value === '' ? t('(empty result)') : value}</pre>
+    <button className="btn" type="button" onClick={() => copyText(value, notify)}><Copy size={14}/> {t('Copy')}</button></div>;
 }
 
-createRoot(document.getElementById('root')).render(<App/>);
+// Changing the language remounts the app so every label is read again.
+function Root() {
+  const language = useLanguage();
+  return <App key={language}/>;
+}
+
+createRoot(document.getElementById('root')).render(<Root/>);

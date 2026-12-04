@@ -6,6 +6,7 @@ import { loadModelPreview } from './engines/model-preview.js';
 import { bytes } from './engines/common.js';
 import { saveDownload } from './main.jsx';
 import { choiceInput, useWorkspaceWebMcp } from './webmcp.js';
+import { t, toolName, toolDescription } from './i18n.js';
 import './model-workspace.css';
 
 const views = {
@@ -142,7 +143,7 @@ export function ModelWorkspace({ tool, incoming, remember }) {
       viewport.current.setView('Perspective');
       setReady(true);
     } catch {
-      setRenderError('3D preview needs WebGL 2. Model details are available below.');
+      setRenderError(t('3D preview needs WebGL 2. Model details are available below.'));
     }
     return () => {
       viewport.current?.dispose();
@@ -189,44 +190,44 @@ export function ModelWorkspace({ tool, incoming, remember }) {
 
   const stats = model?.stats;
   return <section className="shell model-workspace" aria-labelledby="model-title">
-    <header><h1 id="model-title">{tool.name}</h1><p className="muted">{tool.description}</p></header>
+    <header><h1 id="model-title">{toolName(tool)}</h1><p className="muted">{toolDescription(tool)}</p></header>
     <div className="model-toolbar">
-      <input ref={fileInput} type="file" accept={accept} aria-label="Select 3D model" hidden onChange={event => {
+      <input ref={fileInput} type="file" accept={accept} aria-label={t('Select 3D model')} hidden onChange={event => {
         const [file] = event.currentTarget.files;
         event.currentTarget.value = '';
         void open(file);
       }}/>
-      <button className="btn accent" type="button" onClick={() => fileInput.current.click()}><FolderOpen size={16}/> Open model</button>
-      <div className="model-views" aria-label="Camera view">
+      <button className="btn accent" type="button" onClick={() => fileInput.current.click()}><FolderOpen size={16}/> {t('Open model')}</button>
+      <div className="model-views" aria-label={t('Camera view')}>
         {Object.keys(views).map(name => <button key={name} type="button" className="btn"
-          disabled={!ready || busy} aria-pressed={name === view} onClick={() => changeView(name)}>{name}</button>)}
+          disabled={!ready || busy} aria-pressed={name === view} onClick={() => changeView(name)}>{t(name)}</button>)}
       </div>
-      <label className="check"><input type="checkbox" disabled={!ready || busy} checked={shading === 'Wireframe'} onChange={event => changeShading(event.currentTarget.checked ? 'Wireframe' : 'Solid')}/> Wireframe</label>
+      <label className="check"><input type="checkbox" disabled={!ready || busy} checked={shading === 'Wireframe'} onChange={event => changeShading(event.currentTarget.checked ? 'Wireframe' : 'Solid')}/> {t('Wireframe')}</label>
       <button type="button" className="btn model-export" disabled={!ready || busy} onClick={async () => {
         const result = await snapshot();
         if (result.status === 'error') setError(result.message);
-      }}><ArrowDownToLine size={16}/> Export PNG</button>
+      }}><ArrowDownToLine size={16}/> {t('Export PNG')}</button>
     </div>
     {error && <p className="error" role="alert">{error}</p>}
-    {busy && <p className="muted" role="status">Reading the local model…</p>}
+    {busy && <p className="muted" role="status">{t('Reading the local model…')}</p>}
     <div className="model-layout">
       <div className="model-viewport">
-        {model && <canvas ref={canvas} hidden={Boolean(renderError)} tabIndex={0} role="img" aria-label="Interactive 3D model" aria-describedby={ready ? 'model-controls-help' : undefined}/>}
-        {ready && <span className="model-controls-help" id="model-controls-help">Drag to orbit. Scroll or pinch to zoom.</span>}
-        {(!model || renderError) && <p>{renderError || 'Open a GLB, OBJ, or STL file to inspect it.'}</p>}
+        {model && <canvas ref={canvas} hidden={Boolean(renderError)} tabIndex={0} role="img" aria-label={t('Interactive 3D model')} aria-describedby={ready ? 'model-controls-help' : undefined}/>}
+        {ready && <span className="model-controls-help" id="model-controls-help">{t('Drag to orbit. Scroll or pinch to zoom.')}</span>}
+        {(!model || renderError) && <p>{renderError || t('Open a GLB, OBJ, or STL file to inspect it.')}</p>}
       </div>
-      {stats && <aside className="model-details" aria-label="Model details">
+      {stats && <aside className="model-details" aria-label={t('Model details')}>
         <h2>{model.name}</h2>
         <dl>
-          <div><dt>File</dt><dd>{stats.format} · {bytes(stats.fileBytes)}</dd></div>
-          <div><dt>Meshes</dt><dd>{stats.meshCount.toLocaleString()}</dd></div>
-          <div><dt>Vertices</dt><dd>{stats.vertexCount.toLocaleString()}</dd></div>
-          <div><dt>Triangles</dt><dd>{stats.triangleCount.toLocaleString()}</dd></div>
-          <div><dt>Size (X × Y × Z)</dt><dd>{stats.bounds.size.map(value => compact.format(value)).join(' × ')}{stats.units === 'meters' ? ' m' : ''}</dd></div>
+          <div><dt>{t('File')}</dt><dd>{stats.format} · {bytes(stats.fileBytes)}</dd></div>
+          <div><dt>{t('Meshes')}</dt><dd>{stats.meshCount.toLocaleString()}</dd></div>
+          <div><dt>{t('Vertices')}</dt><dd>{stats.vertexCount.toLocaleString()}</dd></div>
+          <div><dt>{t('Triangles')}</dt><dd>{stats.triangleCount.toLocaleString()}</dd></div>
+          <div><dt>{t('Size (X × Y × Z)')}</dt><dd>{stats.bounds.size.map(value => compact.format(value)).join(' × ')}{stats.units === 'meters' ? ' m' : ''}</dd></div>
         </dl>
         {!!stats.warnings?.length && <ul className="model-notes">{stats.warnings.map(note => <li key={note}>{note}</li>)}</ul>}
       </aside>}
     </div>
-    {download && <div role="status"><button type="button" className="btn accent" onClick={() => saveDownload(download.name, download.blob)}>Download {download.name}</button></div>}
+    {download && <div role="status"><button type="button" className="btn accent" onClick={() => saveDownload(download.name, download.blob)}>{t('Download {name}', { name: download.name })}</button></div>}
   </section>;
 }

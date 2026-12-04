@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Eye, EyeOff, ImagePlus, Redo2, Trash2, Undo2 } from
 import { addImageLayers, composeLayerDocument, createLayerDocument, exportLayerDocument, layerBlendModes, readLayerPsd, setLayerMask, validateLayerDocument } from './engines/image-layers.js';
 import { saveDownload } from './main.jsx';
 import { choiceInput, numberInput, textInput, useWorkspaceWebMcp } from './webmcp.js';
+import { t, toolName, toolDescription } from './i18n.js';
 import './image-layer-workspace.css';
 
 const rasterFiles = '.png,.jpg,.jpeg,.webp,.avif,.gif,.bmp,.heic,.heif,.tiff,.tif,.qoi,.jxl';
@@ -11,7 +12,7 @@ const historyLimit = 12;
 
 function EditValue({ label, value, onSave, ...props }) {
   const [draft, setDraft] = useState(null);
-  return <label className="field"><span>{label}</span>
+  return <label className="field"><span>{t(label)}</span>
     <input {...props} value={draft ?? value} onChange={event => setDraft(event.currentTarget.value)}
       onBlur={event => {
         const next = props.type === 'number' ? event.currentTarget.valueAsNumber : event.currentTarget.value;
@@ -178,36 +179,36 @@ export function ImageLayerWorkspace({ tool, incoming, remember }) {
 
   return <section className="shell layer-workspace" aria-labelledby="layer-workspace-title">
     <header className="layer-workspace-header">
-      <div><h1 id="layer-workspace-title">{tool.name}</h1><p className="muted">{tool.description}</p></div>
+      <div><h1 id="layer-workspace-title">{toolName(tool)}</h1><p className="muted">{toolDescription(tool)}</p></div>
       {project && <span className="layer-size">{project.width} × {project.height} px</span>}
     </header>
     <div className="layer-toolbar">
-      <input ref={pickPsd} type="file" accept=".psd,image/vnd.adobe.photoshop" aria-label="Select PSD" hidden onChange={event => openFiles(selectedFiles(event))}/>
-      <input ref={pickImages} type="file" accept={rasterFiles} aria-label="Select layer images" multiple hidden onChange={event => openFiles(selectedFiles(event), Boolean(project))}/>
-      <button className="btn accent" type="button" disabled={busy} onClick={() => pickImages.current.click()}><ImagePlus size={16}/> Add images</button>
-      <button className="btn" type="button" disabled={busy} onClick={() => pickPsd.current.click()}>Open PSD</button>
-      <div className="layer-history" aria-label="Edit history">
-        <button className="icon bare" type="button" aria-label="Undo" disabled={busy || !history.past.length} onClick={() => undo()}><Undo2 size={17}/></button>
-        <button className="icon bare" type="button" aria-label="Redo" disabled={busy || !history.future.length} onClick={() => undo(true)}><Redo2 size={17}/></button>
+      <input ref={pickPsd} type="file" accept=".psd,image/vnd.adobe.photoshop" aria-label={t('Select PSD')} hidden onChange={event => openFiles(selectedFiles(event))}/>
+      <input ref={pickImages} type="file" accept={rasterFiles} aria-label={t('Select layer images')} multiple hidden onChange={event => openFiles(selectedFiles(event), Boolean(project))}/>
+      <button className="btn accent" type="button" disabled={busy} onClick={() => pickImages.current.click()}><ImagePlus size={16}/> {t('Add images')}</button>
+      <button className="btn" type="button" disabled={busy} onClick={() => pickPsd.current.click()}>{t('Open PSD')}</button>
+      <div className="layer-history" aria-label={t('Edit history')}>
+        <button className="icon bare" type="button" aria-label={t('Undo')} disabled={busy || !history.past.length} onClick={() => undo()}><Undo2 size={17}/></button>
+        <button className="icon bare" type="button" aria-label={t('Redo')} disabled={busy || !history.future.length} onClick={() => undo(true)}><Redo2 size={17}/></button>
       </div>
-      <div className="layer-export" aria-label="Export">
-        {['PNG', 'PSD'].map(format => <button key={format} className="btn" type="button" disabled={busy || !project || (format === 'PSD' && !layers.length)} onClick={() => void run(() => exportImage(format))}>Export {format}</button>)}
+      <div className="layer-export" aria-label={t('Export')}>
+        {['PNG', 'PSD'].map(format => <button key={format} className="btn" type="button" disabled={busy || !project || (format === 'PSD' && !layers.length)} onClick={() => void run(() => exportImage(format))}>{t('Export {format}', { format })}</button>)}
       </div>
     </div>
     {error && <p className="error" role="alert">{error}</p>}
     <div className="layer-layout">
       <div className="layer-stage">
         {project
-          ? <canvas ref={canvas} aria-label="Layered image preview" role="img"/>
-          : <p>Choose image files to start a layer stack, or open a raster PSD.</p>}
+          ? <canvas ref={canvas} aria-label={t('Layered image preview')} role="img"/>
+          : <p>{t('Choose image files to start a layer stack, or open a raster PSD.')}</p>}
       </div>
-      <aside className="layer-sidebar" aria-label="Layer controls">
-        <h2>Layers {layers.length > 0 && <span>{layers.length}</span>}</h2>
+      <aside className="layer-sidebar" aria-label={t('Layer controls')}>
+        <h2>{t('Layers')} {layers.length > 0 && <span>{layers.length}</span>}</h2>
         {layers.length > 0 && <ol className="layer-list">
           {layers.map(item => <li key={item.id}>
             <button type="button" className="layer-select" aria-pressed={item === layer} onClick={() => setActive(item.id)}>
               {item.visible ? <Eye size={16} aria-hidden="true"/> : <EyeOff size={16} aria-hidden="true"/>}
-              <span>{item.name || 'Unnamed layer'}</span>
+              <span>{item.name || t('Unnamed layer')}</span>
             </button>
           </li>)}
         </ol>}
@@ -218,27 +219,27 @@ export function ImageLayerWorkspace({ tool, incoming, remember }) {
               min={-1000000} max={1000000} step="1" onSave={value => update({ [axis]: value })}/>)}
           </div>
           <EditValue label="Opacity (%)" type="number" value={Math.round(layer.opacity * 100) / 100} min="0" max="100" step="any" onSave={opacity => update({ opacity })}/>
-          <label className="field"><span>Blend mode</span><select value={layer.blend} onChange={event => update({ blend: event.currentTarget.value })}>
+          <label className="field"><span>{t('Blend mode')}</span><select value={layer.blend} onChange={event => update({ blend: event.currentTarget.value })}>
             {layerBlendModes.map(mode => <option key={mode} value={mode}>{mode.replaceAll('-', ' ')}</option>)}
           </select></label>
-          <label className="check"><input type="checkbox" checked={layer.visible} onChange={event => update({ visible: event.currentTarget.checked })}/> Visible</label>
+          <label className="check"><input type="checkbox" checked={layer.visible} onChange={event => update({ visible: event.currentTarget.checked })}/> {t('Visible')}</label>
           <div className="layer-row">
-            <input ref={pickMask} type="file" accept={rasterFiles} aria-label="Select raster mask" hidden onChange={event => {
+            <input ref={pickMask} type="file" accept={rasterFiles} aria-label={t('Select raster mask')} hidden onChange={event => {
               const [file] = selectedFiles(event);
               if (file) void run(async () => { commit(layerEdit(project, layer, await setLayerMask(layer, file))); remember([file]); });
             }}/>
-            <button className="btn" type="button" onClick={() => pickMask.current.click()}>{layer.mask ? 'Replace mask' : 'Add mask'}</button>
-            {layer.mask && <button className="btn" type="button" onClick={() => update({ mask: undefined })}>Remove mask</button>}
+            <button className="btn" type="button" onClick={() => pickMask.current.click()}>{layer.mask ? t('Replace mask') : t('Add mask')}</button>
+            {layer.mask && <button className="btn" type="button" onClick={() => update({ mask: undefined })}>{t('Remove mask')}</button>}
           </div>
-          <p className="muted layer-help">White reveals and black hides.</p>
+          <p className="muted layer-help">{t('White reveals and black hides.')}</p>
           <div className="layer-row">
-            <button className="icon bare" type="button" aria-label="Raise layer" disabled={selectedPosition <= 1} onClick={() => update({}, selectedPosition - 1)}><ArrowUp size={17}/></button>
-            <button className="icon bare" type="button" aria-label="Lower layer" disabled={selectedPosition >= layers.length} onClick={() => update({}, selectedPosition + 1)}><ArrowDown size={17}/></button>
-            <button className="icon bare" type="button" aria-label="Delete layer" onClick={() => commit({ ...project, layers: project.layers.filter(item => item.id !== layer.id) })}><Trash2 size={17}/></button>
+            <button className="icon bare" type="button" aria-label={t('Raise layer')} disabled={selectedPosition <= 1} onClick={() => update({}, selectedPosition - 1)}><ArrowUp size={17}/></button>
+            <button className="icon bare" type="button" aria-label={t('Lower layer')} disabled={selectedPosition >= layers.length} onClick={() => update({}, selectedPosition + 1)}><ArrowDown size={17}/></button>
+            <button className="icon bare" type="button" aria-label={t('Delete layer')} onClick={() => commit({ ...project, layers: project.layers.filter(item => item.id !== layer.id) })}><Trash2 size={17}/></button>
           </div>
         </fieldset>}
         {project && <details className="layer-canvas-settings">
-          <summary>Canvas size</summary>
+          <summary>{t('Canvas size')}</summary>
           <fieldset className="layer-details layer-offsets" disabled={busy}>
             <EditValue label="Width (px)" type="number" value={project.width} min="1" max="8192" step="1" onSave={width => resize(width, project.height)}/>
             <EditValue label="Height (px)" type="number" value={project.height} min="1" max="8192" step="1" onSave={height => resize(project.width, height)}/>
@@ -246,7 +247,7 @@ export function ImageLayerWorkspace({ tool, incoming, remember }) {
         </details>}
       </aside>
     </div>
-    {busy && <p className="muted" role="status">Processing in the browser…</p>}
-    {download && <div className="layer-download" role="status"><button type="button" className="btn accent" onClick={() => saveDownload(download.name, download.blob)}>Download {download.name}</button></div>}
+    {busy && <p className="muted" role="status">{t('Processing in the browser…')}</p>}
+    {download && <div className="layer-download" role="status"><button type="button" className="btn accent" onClick={() => saveDownload(download.name, download.blob)}>{t('Download {name}', { name: download.name })}</button></div>}
   </section>;
 }

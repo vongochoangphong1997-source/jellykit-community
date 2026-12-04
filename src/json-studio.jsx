@@ -3,6 +3,7 @@ import { ArrowDownToLine, Copy, FileJson, Upload, WandSparkles } from 'lucide-re
 import { APP_NAME, APP_SLUG } from './brand.js';
 import { bytes } from './engines/common.js';
 import { choiceInput, textInput, textResult, useWorkspaceWebMcp } from './webmcp.js';
+import { t } from './i18n.js';
 
 const sample = { project: APP_NAME, local: true, files: 3, tools: ['Images', 'PDF', 'Data'], items: [{ name: 'Picture', format: 'png' }, { name: 'Document', format: 'pdf' }] };
 export function sortJson(value) {
@@ -135,13 +136,13 @@ export function JsonStudio({ tool, incoming, remember, notify }) {
     link.click(); setTimeout(() => URL.revokeObjectURL(handle), 30000);
   }
   async function copy() {
-    try { await navigator.clipboard.writeText(previewText); notify('Copied to clipboard.'); }
-    catch { notify('Clipboard access is unavailable. Select the text to copy it.'); }
+    try { await navigator.clipboard.writeText(previewText); notify(t('Copied to clipboard.')); }
+    catch { notify(t('Clipboard access is unavailable. Select the text to copy it.')); }
   }
   const lineCount = raw.split('\n').length;
-  return <section className="json-studio" aria-label="JSON document editor">
+  return <section className="json-studio" aria-label={t('JSON document editor')}>
     <div className="json-toolbar">
-      <div className="json-tabs" aria-label="Document view">{tabs.map(name => <button key={name} type="button" className={tab === name ? 'active' : ''} aria-pressed={tab === name} onClick={() => setTab(name)}>{name}</button>)}</div>
+      <div className="json-tabs" aria-label={t('Document view')}>{tabs.map(name => <button key={name} type="button" className={tab === name ? 'active' : ''} aria-pressed={tab === name} onClick={() => setTab(name)}>{t(name)}</button>)}</div>
       <div className="json-actions">
         <input ref={file} type="file" accept=".json,.jsonl,.ndjson,application/json,application/x-ndjson,text/plain" hidden onChange={async event => {
           const selected = event.target.files[0]; event.target.value = '';
@@ -149,34 +150,34 @@ export function JsonStudio({ tool, incoming, remember, notify }) {
           try { setRaw((await selected.text()).replace(/^\ufeff/, '')); setTab('Raw'); setJsonl(/\.(jsonl|ndjson)$/i.test(selected.name)); remember([selected]); setFileError(''); }
           catch (error) { setFileError(error.message); }
         }}/>
-        <button className="quiet" onClick={() => file.current.click()}><Upload size={15}/> Open</button>
-        <button className="quiet" onClick={() => { setTab('Raw'); setJsonl(false); setRaw(JSON.stringify(sample)); setFileError(''); }}><WandSparkles size={15}/> Sample</button>
-        <button className="btn" disabled={!ready} onClick={copy}><Copy size={15}/> Copy</button>
-        <button className="btn accent" disabled={!ready} onClick={download}><ArrowDownToLine size={15}/> Export</button>
+        <button className="quiet" onClick={() => file.current.click()}><Upload size={15}/> {t('Open')}</button>
+        <button className="quiet" onClick={() => { setTab('Raw'); setJsonl(false); setRaw(JSON.stringify(sample)); setFileError(''); }}><WandSparkles size={15}/> {t('Sample')}</button>
+        <button className="btn" disabled={!ready} onClick={copy}><Copy size={15}/> {t('Copy')}</button>
+        <button className="btn accent" disabled={!ready} onClick={download}><ArrowDownToLine size={15}/> {t('Export')}</button>
       </div>
     </div>
     <div className="json-layout">
       <div className="json-body">
         {tab === 'Raw' ? <div className="json-editor"><div className="line-gutter" ref={gutter} aria-hidden="true">{Array.from({ length: Math.min(lineCount, 20000) }, (_, index) => <div key={index}>{index + 1}</div>)}</div>
-          <textarea ref={editor} spellCheck={false} aria-label="JSON input" placeholder="Paste JSON here, drop a .json file, or choose Open" value={raw}
+          <textarea ref={editor} spellCheck={false} aria-label={t('JSON input')} placeholder={t('Paste JSON here, drop a .json file, or choose Open')} value={raw}
             onChange={event => { setRaw(event.target.value); setFileError(''); }} onScroll={event => { if (gutter.current) gutter.current.scrollTop = event.target.scrollTop; }}/></div>
-          : !ready ? <div className="json-no-doc"><FileJson size={28}/><p>{parsed.error ? 'Fix the JSON to preview this view.' : 'Open or paste a JSON document.'}</p></div>
+          : !ready ? <div className="json-no-doc"><FileJson size={28}/><p>{parsed.error ? t('Fix the JSON to preview this view.') : t('Open or paste a JSON document.')}</p></div>
           : tab === 'Tree' ? <div className="json-tree"><Tree item={parsed.value} label="root" depth={0}/></div>
-          : tab === 'Table' ? <div className="json-table"><table><thead><tr>{headers.map(key => <th key={key}>{key}</th>)}</tr></thead><tbody>{rows.slice(0, 1000).map((row, i) => <tr key={i}>{headers.map(key => <td key={key}>{asCell(row[key])}</td>)}</tr>)}</tbody></table>{rows.length > 1000 && <p>Showing the first 1,000 rows.</p>}</div>
+          : tab === 'Table' ? <div className="json-table"><table><thead><tr>{headers.map(key => <th key={key}>{key}</th>)}</tr></thead><tbody>{rows.slice(0, 1000).map((row, i) => <tr key={i}>{headers.map(key => <td key={key}>{asCell(row[key])}</td>)}</tr>)}</tbody></table>{rows.length > 1000 && <p>{t('Showing the first 1,000 rows.')}</p>}</div>
           : <pre className="json-code">{previewText}</pre>}
       </div>
       <aside className="json-options">
-        <section><h2 className="eyebrow">Document</h2>{ready ? <dl><dt>Size</dt><dd>{bytes(new Blob([raw]).size)}</dd><dt>Lines</dt><dd>{lineCount}</dd><dt>Root type</dt><dd>{Array.isArray(parsed.value) ? 'array' : parsed.value === null ? 'null' : typeof parsed.value}</dd></dl> : <p className="muted">{parsed.empty ? 'No document yet.' : 'Invalid JSON'}</p>}</section>
+        <section><h2 className="eyebrow">{t('Document')}</h2>{ready ? <dl><dt>{t('Size')}</dt><dd>{bytes(new Blob([raw]).size)}</dd><dt>{t('Lines')}</dt><dd>{lineCount}</dd><dt>{t('Root type')}</dt><dd>{Array.isArray(parsed.value) ? 'array' : parsed.value === null ? 'null' : typeof parsed.value}</dd></dl> : <p className="muted">{parsed.empty ? t('No document yet.') : t('Invalid JSON')}</p>}</section>
         <section className="stack">
-          <h2 className="eyebrow">Formatting</h2>
-          <div className="field"><span>Indentation</span><div className="segmented">{[['2','2 spaces'],['4','4 spaces'],['tab','Tab']].map(([value,label]) => <button key={value} aria-pressed={indent === value} onClick={() => setIndent(value)}>{label}</button>)}</div></div>
-          <label className="check"><input type="checkbox" checked={ordered} onChange={event => setOrdered(event.target.checked)}/> Sort keys alphabetically</label>
-          <label className="check"><input type="checkbox" checked={jsonl} onChange={event => setJsonl(event.target.checked)}/> JSON Lines (one value per line)</label>
-          <div className="format-actions"><button className="btn" disabled={!ready} onClick={() => { setRaw(formatted()); setTab('Raw'); }}>Beautify</button><button className="btn" disabled={!ready} onClick={() => { setRaw(formatted(true)); setTab('Raw'); }}>Minify</button></div>
+          <h2 className="eyebrow">{t('Formatting')}</h2>
+          <div className="field"><span>{t('Indentation')}</span><div className="segmented">{[['2','2 spaces'],['4','4 spaces'],['tab','Tab']].map(([value,label]) => <button key={value} aria-pressed={indent === value} onClick={() => setIndent(value)}>{t(label)}</button>)}</div></div>
+          <label className="check"><input type="checkbox" checked={ordered} onChange={event => setOrdered(event.target.checked)}/> {t('Sort keys alphabetically')}</label>
+          <label className="check"><input type="checkbox" checked={jsonl} onChange={event => setJsonl(event.target.checked)}/> {t('JSON Lines (one value per line)')}</label>
+          <div className="format-actions"><button className="btn" disabled={!ready} onClick={() => { setRaw(formatted()); setTab('Raw'); }}>{t('Beautify')}</button><button className="btn" disabled={!ready} onClick={() => { setRaw(formatted(true)); setTab('Raw'); }}>{t('Minify')}</button></div>
         </section>
       </aside>
     </div>
-    <div className={'json-footer' + (parsed.error || fileError ? ' invalid' : '')} role="status"><span><i/> {fileError || (parsed.error ? 'Invalid JSON: ' + parsed.error : ready ? 'Valid JSON' : 'Paste, type or open JSON')}</span><span>Runs in this browser</span></div>
+    <div className={'json-footer' + (parsed.error || fileError ? ' invalid' : '')} role="status"><span><i/> {fileError || (parsed.error ? t('Invalid JSON') + ': ' + parsed.error : ready ? t('Valid JSON') : t('Paste, type or open JSON'))}</span><span>{t('Runs in this browser')}</span></div>
   </section>;
 }
 function Tree({ item, label, depth }) {
@@ -185,6 +186,6 @@ function Tree({ item, label, depth }) {
   if (depth >= 25) return <div className="tree-leaf">{label}: {Array.isArray(item) ? 'array' : 'object'} ({entries.length})</div>;
   return <details open={depth < 2}><summary>{label}: {Array.isArray(item) ? 'array' : 'object'} ({entries.length})</summary>
     {entries.slice(0, 1000).map(([key, value]) => <Tree key={key} item={value} label={key} depth={depth + 1}/>)}
-    {entries.length > 1000 && <div>Showing the first 1,000 entries.</div>}
+    {entries.length > 1000 && <div>{t('Showing the first 1,000 entries.')}</div>}
   </details>;
 }

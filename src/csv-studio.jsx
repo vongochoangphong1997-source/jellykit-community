@@ -3,6 +3,7 @@ import { ArrowDownToLine, FileSpreadsheet, ScanSearch, Upload, WandSparkles } fr
 import Papa from 'papaparse';
 import { data } from './engines/data.js';
 import { choiceInput, textInput, useWorkspaceWebMcp } from './webmcp.js';
+import { t } from './i18n.js';
 
 const example = 'id,name,quantity\n1,Ada,12\n2,Lin,8\n3,Mo,21';
 const delimiters = { Auto: '', Comma: ',', Tab: '\t', Semicolon: ';', Pipe: '|' };
@@ -133,10 +134,10 @@ export function CsvStudio({ tool, incoming, remember }) {
     return { key, empty: allRows.length - values.length, unique: new Set(values).size, mean: nums.length && nums.length === values.length ? nums.reduce((a,b) => a+b, 0) / nums.length : null };
   }), [parsed, allRows]);
 
-  return <section className="json-studio csv-studio" aria-label="CSV workspace">
+  return <section className="json-studio csv-studio" aria-label={t('CSV workspace')}>
     <div className="json-toolbar">
-      <div className="json-tabs" aria-label="CSV view">{['Table','Source','Profile','Chart'].map(name =>
-        <button key={name} type="button" className={view === name ? 'active' : ''} aria-pressed={view === name} onClick={() => setView(name)}>{name}</button>)}</div>
+      <div className="json-tabs" aria-label={t('CSV view')}>{['Table','Source','Profile','Chart'].map(name =>
+        <button key={name} type="button" className={view === name ? 'active' : ''} aria-pressed={view === name} onClick={() => setView(name)}>{t(name)}</button>)}</div>
       <div className="json-actions">
         <input ref={file} type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values,text/plain" hidden onChange={async event => {
           const selected = event.target.files[0]; event.target.value = '';
@@ -144,40 +145,40 @@ export function CsvStudio({ tool, incoming, remember }) {
           try { setDelimiter('Auto'); load(await selected.text()); remember([selected]); }
           catch (e) { setError(e.message); }
         }}/>
-        <button className="quiet" onClick={() => file.current.click()}><Upload size={15}/> Open</button>
-        <button className="quiet" onClick={() => { setDelimiter('Auto'); load(example); }}><WandSparkles size={15}/> Sample</button>
+        <button className="quiet" onClick={() => file.current.click()}><Upload size={15}/> {t('Open')}</button>
+        <button className="quiet" onClick={() => { setDelimiter('Auto'); load(example); }}><WandSparkles size={15}/> {t('Sample')}</button>
         <button className="btn accent" disabled={!active} onClick={() => exportRows('CSV')}><ArrowDownToLine size={15}/> CSV</button>
         <button className="btn" disabled={!active} onClick={() => exportRows('JSON')}><ArrowDownToLine size={15}/> JSON</button>
       </div>
     </div>
     <div className="json-layout">
       <div className="json-body">
-        {view === 'Source' ? <textarea aria-label="CSV source" className="csv-source" spellCheck={false} value={raw} onChange={event => {
+        {view === 'Source' ? <textarea aria-label={t('CSV source')} className="csv-source" spellCheck={false} value={raw} onChange={event => {
           setRaw(event.target.value); setPage(0); setChart(null); chartVersion.current++;
-        }} placeholder="Paste comma-separated or tab-separated data here."/> : !active ?
-          <div className="json-no-doc"><FileSpreadsheet size={28}/><p>{issues.length ? 'Fix the source to display the table.' : 'Open a CSV or TSV file, or paste your data in Source.'}</p></div> :
+        }} placeholder={t('Paste comma-separated or tab-separated data here.')}/> : !active ?
+          <div className="json-no-doc"><FileSpreadsheet size={28}/><p>{issues.length ? t('Fix the source to display the table.') : t('Open a CSV or TSV file, or paste your data in Source.')}</p></div> :
           view === 'Table' ? <>
             <div className="json-table"><table><thead><tr>{columns.map((key,i) => <th key={i} scope="col" aria-sort={sortKey?.index === i ? sortKey.direction > 0 ? 'ascending' : 'descending' : 'none'}>
-              <button className="quiet" onClick={() => { setPage(0); setSort({ index: i, direction: sortKey?.index === i ? -sortKey.direction : 1 }); }}>{key || 'Column ' + (i + 1)}{sortKey?.index === i ? sortKey.direction > 0 ? ' ↑' : ' ↓' : ''}</button>
+              <button className="quiet" onClick={() => { setPage(0); setSort({ index: i, direction: sortKey?.index === i ? -sortKey.direction : 1 }); }}>{key || t('Column {n}', { n: i + 1 })}{sortKey?.index === i ? sortKey.direction > 0 ? ' ↑' : ' ↓' : ''}</button>
             </th>)}</tr></thead><tbody>{viewed.map((row,i) => <tr key={i}>{columns.map((_,j) => <td key={j}>{row[j] ?? ''}</td>)}</tr>)}</tbody></table></div>
-            <div className="csv-pagination"><button className="btn" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button><span>Page {currentPage + 1} of {maxPage + 1}</span><button className="btn" disabled={currentPage === maxPage} onClick={() => setPage(currentPage + 1)}>Next</button></div>
-          </> : view === 'Profile' ? <div className="json-table"><table><thead><tr><th>Column</th><th>Missing</th><th>Distinct</th><th>Mean</th></tr></thead><tbody>
-            {metrics.map((metric,i) => <tr key={i}><td>{metric.key || 'Column ' + (i + 1)}</td><td>{metric.empty}</td><td>{metric.unique}</td><td>{metric.mean === null ? '—' : metric.mean.toLocaleString()}</td></tr>)}
+            <div className="csv-pagination"><button className="btn" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>{t('Previous')}</button><span>{t('Page {page} of {total}', { page: currentPage + 1, total: maxPage + 1 })}</span><button className="btn" disabled={currentPage === maxPage} onClick={() => setPage(currentPage + 1)}>{t('Next')}</button></div>
+          </> : view === 'Profile' ? <div className="json-table"><table><thead><tr><th>{t('Column')}</th><th>{t('Missing')}</th><th>{t('Distinct')}</th><th>{t('Mean')}</th></tr></thead><tbody>
+            {metrics.map((metric,i) => <tr key={i}><td>{metric.key || t('Column {n}', { n: i + 1 })}</td><td>{metric.empty}</td><td>{metric.unique}</td><td>{metric.mean === null ? '—' : metric.mean.toLocaleString()}</td></tr>)}
           </tbody></table></div> : <div className="csv-chart">
-            <div className="form-actions"><label className="field"><span>Labels</span><select value={label || columns[0]} onChange={event => setLabel(event.target.value)}>{columns.map((name,i) => <option key={i}>{name}</option>)}</select></label>
-              <label className="field"><span>Values</span><select value={numeric || columns.at(-1)} onChange={event => setNumeric(event.target.value)}>{columns.map((name,i) => <option key={i}>{name}</option>)}</select></label>
-              <button className="btn accent" onClick={plot}>Draw chart</button></div>
-            {chart && <div className="output"><img className="output-preview" src={chart.url} alt="Bar chart from CSV data"/><button className="btn" onClick={() => save('chart.png', chart.blob)}><ArrowDownToLine size={16}/> Download PNG</button></div>}
+            <div className="form-actions"><label className="field"><span>{t('Labels')}</span><select value={label || columns[0]} onChange={event => setLabel(event.target.value)}>{columns.map((name,i) => <option key={i}>{name}</option>)}</select></label>
+              <label className="field"><span>{t('Values')}</span><select value={numeric || columns.at(-1)} onChange={event => setNumeric(event.target.value)}>{columns.map((name,i) => <option key={i}>{name}</option>)}</select></label>
+              <button className="btn accent" onClick={plot}>{t('Draw chart')}</button></div>
+            {chart && <div className="output"><img className="output-preview" src={chart.url} alt={t('Bar chart from CSV data')}/><button className="btn" onClick={() => save('chart.png', chart.blob)}><ArrowDownToLine size={16}/> {t('Download PNG')}</button></div>}
           </div>}
       </div>
       <aside className="json-options">
-        <section className="stack"><h2 className="eyebrow">Document</h2><p>{allRows.length.toLocaleString()} rows · {columns.length.toLocaleString()} columns</p>
-          <label className="field"><span>Delimiter</span><select value={delimiter} onChange={event => { setDelimiter(event.target.value); setSort(null); setLabel(''); setNumeric(''); setChart(null); }}>{Object.keys(delimiters).map(option => <option key={option}>{option}</option>)}</select></label>
-          <label className="field"><span><ScanSearch size={14}/> Filter rows</span><input type="search" value={query} onChange={event => { setQuery(event.target.value); setPage(0); }}/></label>
+        <section className="stack"><h2 className="eyebrow">{t('Document')}</h2><p>{t('{rows} rows · {columns} columns', { rows: allRows.length.toLocaleString(), columns: columns.length.toLocaleString() })}</p>
+          <label className="field"><span>{t('Delimiter')}</span><select value={delimiter} onChange={event => { setDelimiter(event.target.value); setSort(null); setLabel(''); setNumeric(''); setChart(null); }}>{Object.keys(delimiters).map(option => <option key={option} value={option}>{t(option)}</option>)}</select></label>
+          <label className="field"><span><ScanSearch size={14}/> {t('Filter rows')}</span><input type="search" value={query} onChange={event => { setQuery(event.target.value); setPage(0); }}/></label>
         </section>
-        <section className="stack"><h2 className="eyebrow">Clean table</h2><button className="btn" disabled={!active} onClick={clean}>Trim and remove duplicates</button></section>
+        <section className="stack"><h2 className="eyebrow">{t('Clean table')}</h2><button className="btn" disabled={!active} onClick={clean}>{t('Trim and remove duplicates')}</button></section>
       </aside>
     </div>
-    <div className={'json-footer' + (error || issues.length ? ' invalid' : '')} role="status"><span><i/> {error || issues[0]?.message || (active ? visible.length.toLocaleString() + ' matching rows' : 'No document yet')}</span><span>Runs in this browser</span></div>
+    <div className={'json-footer' + (error || issues.length ? ' invalid' : '')} role="status"><span><i/> {error || issues[0]?.message || (active ? t('{count} matching rows', { count: visible.length.toLocaleString() }) : t('No document yet'))}</span><span>{t('Runs in this browser')}</span></div>
   </section>;
 }

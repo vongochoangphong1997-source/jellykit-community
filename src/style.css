@@ -333,3 +333,19 @@ pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; fo
   .ai-header-action { width: 36px; padding-inline: 5px; }
   .ai-header-action span { display: none; }
 }
+
+/* Language toggle (VI / EN) */
+.lang-toggle { flex: 0 0 auto; gap: 4px; padding: 4px 6px; font-family: var(--mono); font-size: .74rem; }
+.lang-toggle span { padding: 2px 5px; border-radius: 3px; color: var(--muted); }
+.lang-toggle span.on { background: var(--yellow); color: #101010; }
+@media (max-width: 430px) {
+  .lang-toggle svg { display: none; }
+}
+
+/* Vietnamese diacritics need more room in the tight uppercase headings */
+html[lang='vi'] .dashboard h1 { line-height: 1.12; letter-spacing: -.055em; }
+html[lang='vi'] .dashboard h1 small { margin-top: .3em; line-height: 1.25; }
+html[lang='vi'] .dashboard h1 mark { padding: .06em .14em .16em; }
+html[lang='vi'] .drop-card h2,
+html[lang='vi'] .category-hero h1 { line-height: 1.15; }
+html[lang='vi'] .tool-heading h1 { line-height: 1.15; }
